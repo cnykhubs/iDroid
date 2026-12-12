@@ -5,7 +5,7 @@ deeper references under `docs/` and `gpu/` only when your task touches those are
 
 ## Project overview
 
-iDroid runs the user space of an unmodified iOS firmware (`iOS 27.2.1` / `24B156` for
+iDroid runs the user space of an unmodified iOS firmware (`iOS 18.6.2` / `22G100` for
 `iPhone14,7`) natively on arm64 Android inside an ordinary app, without root or CPU
 emulation:
 
@@ -44,7 +44,9 @@ emulation:
 - **Keep `tools/fwprep` as the single source of truth.** Both the Android app
   (`libfwprep.so`) and computer-side scripts run `tools/fwprep`. Put new shared-cache code
   patches in `codePatches` in `tools/fwprep/cache.go` (apply incrementally with
-  `fwprep cache -patch-only DIR`).
+  `fwprep cache -patch-only DIR`). A patch's address belongs to one firmware's shared cache:
+  a cache whose words do not match is left unpatched, with a warning, never patched on the
+  wrong ones.
 - **GPU patches live in `gpu/patches/`,** a series per upstream source
   (`gpu/patches/NAME/NNNN-*.patch`, one change a patch). Work in `work/src/reims-vgpu` and
   `work/src/metal2vulkan` on the branch `idroid`, where each patch is a commit: a new change is

@@ -21,8 +21,10 @@ import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -31,7 +33,7 @@ import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
 /**
- * The firmware, from Apple's servers: of the IPSW (a zip archive, the phone's 11.4 GB) only
+ * The firmware, from Apple's servers: of the IPSW (a zip archive, the phone's 9.2 GB) only
  * the members iDroid uses, read with byte ranges: the System volume's image, the OS cryptex's
  * (the shared cache; a watch has none) and the device tree. Which they are is the Device's. Each goes to files/firmware/NAME.part
  * in chunks of CHUNK bytes, CONNECTIONS of them at a time (Apple's servers give one connection
@@ -46,6 +48,9 @@ final class FirmwareDownload {
     static long total(Context c) {
         return Device.current(c).downloadTotal();
     }
+
+    /** The members' sizes as the archive's own central directory gives them, once plan() has read it. */
+    private static final Map<String, Long> sizes = new HashMap<>();
 
     enum Phase { IDLE, CONNECTING, DOWNLOADING, WAITING, VERIFYING, PAUSED, DONE, FAILED }
 
@@ -173,7 +178,11 @@ final class FirmwareDownload {
 
     private static long sizeOf(Context c, String member) {
         Device d = Device.current(c);
-        for (int i = 0; i < d.members.length; i++) if (d.members[i].equals(member)) return d.sizes[i];
+        for (int i = 0; i < d.members.length; i++)
+            if (d.members[i].equals(member)) {
+                long size = d.sizes[i];
+                return size != 0 ? size : sizes.getOrDefault(member, 0L);
+            }
         throw new IllegalArgumentException(member);
     }
 
@@ -332,8 +341,13 @@ final class FirmwareDownload {
             }
             for (int i = 0; i < device.members.length; i++)
                 if (device.members[i].equals(m.name)) {
-                    if (m.compressedSize != device.sizes[i] || (m.method != 0 && m.method != 8))
+                    // A size Device does not carry (0) is taken from the archive itself; the CRC
+                    // below is what then says the member is the right one.
+                    if (device.sizes[i] != 0 && m.compressedSize != device.sizes[i])
                         throw new Failed(m.name + " is not as expected", false);
+                    if (m.method != 0 && m.method != 8)
+                        throw new Failed(m.name + " is not as expected", false);
+                    sizes.put(m.name, m.compressedSize);
                     plan.add(m);
                 }
             p += 46 + nameLen + extraLen + commentLen;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// sysctl: the values an iPhone 14 (iPhone14,7, D27AP, A15) on iOS 27.2.1 (24B156) reports,
+// sysctl: the values an iPhone 14 (iPhone14,7, D27AP, A15) on iOS 18.6.2 (22G100) reports,
 // with host counts for CPUs and memory, and the device and system of the root (identity.h).
 #include <sys/sysinfo.h>
 #include <sys/uio.h>
@@ -59,7 +59,7 @@ const timeval32x kZeroTimeval{};
 
 const Entry kEntries[] = {
     {"kern.ostype", {1, 1}, [] { return str("Darwin"); }},
-    {"kern.osrelease", {1, 2}, [] { return str("27.2.0"); }},
+    {"kern.osrelease", {1, 2}, [] { return str("24.6.0"); }},
     {"kern.osrevision", {1, 3}, [] { return i32(199506); }},
     {"kern.version", {1, 4}, [] { return str(identity::get().kern_version); }},
     {"kern.maxvnodes", {1, 5}, [] { return i32(150000); }},
@@ -268,7 +268,7 @@ namespace {
 
 // KERN_PROC_PID: struct kinfo_proc (LP64, 648 bytes on arm64).
 // Layout: XNU bsd/sys/sysctl.h (kinfo_proc, eproc) and bsd/sys/proc.h (extern_proc),
-// as used by the Darwin 27.2 (xnu-13432.42.3) guest. Fill the fields programs read:
+// as used by the Darwin 24.6 (xnu-11417.140.69) guest. Fill the fields programs read:
 // the pid, the name (powerlogd runs only if its parent's is launchd's), the parent, the ids.
 // A pid not in the table reads as no process: length 0.
 Sys kern_proc_pid(int32_t pid, uint64_t oldp, uint64_t oldlenp) {

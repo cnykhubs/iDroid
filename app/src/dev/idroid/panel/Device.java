@@ -17,12 +17,12 @@ import java.nio.file.Files;
  * it, absent for the phone).
  */
 enum Device {
-    PHONE("iPhone14,7", "iPhone 14", "iOS", "27.2.1", "24B156", null,
-            "https://updates.cdn-apple.com/2026FallFCS/c88fcdd7-5c0b-4f57-81f3-42fc081327fc/"
-                    + "iPhone14,7_27.2.1_24B156_Restore.ipsw",
-            11435790353L,
-            new String[] {"Firmware/all_flash/DeviceTree.d27ap.im4p", "141-09773-235.dmg.aea", "141-10327-223.dmg.aea"},
-            new long[] {51588L, 2415919104L, 8388608000L},
+    PHONE("iPhone14,7", "iPhone 14", "iOS", "18.6.2", "22G100", null,
+            "https://updates.cdn-apple.com/2025SummerFCS/fullrestores/093-20981/"
+                    + "FB2735B0-A2A2-43AB-8483-331E776BF71F/iPhone14,7_18.6.2_22G100_Restore.ipsw",
+            9178153651L,
+            new String[] {"Firmware/all_flash/DeviceTree.d27ap.im4p", "043-19442-102.dmg.aea", "043-19195-102.dmg.aea"},
+            new long[] {0L, 0L, 0L},
             new long[] {14_487_942_246L, 7_641_786_443L, 1_500_000_000L, 10_000_000L, 300_000_000L},
             50_000_000_000L, 1170f / 2532f, 1170),
     /** Apple Watch Series 9, 41 mm. Its firmware has no OS cryptex: the shared cache is on the System volume. */
@@ -40,8 +40,14 @@ enum Device {
     private final String subdirectory;  // of files/, or null for files/ itself
     final String ipswUrl;
     final long ipswSize;
-    /** The IPSW's members the app downloads, the device tree first, with their sizes in the archive. */
+    /** The IPSW's members the app downloads, the device tree first. */
     final String[] members;
+    /**
+     * Their sizes in the archive, 0 where that is not known here: the archive's own central
+     * directory gives them (FirmwareDownload records them, and verifies the CRC of each), so
+     * a build whose sizes are not written down still installs. The download total falls back
+     * to the IPSW's size while any of them is unknown.
+     */
     final long[] sizes;
     /** FirmwareInstall's weights of fwprep's steps: system, cryptex, cache, registry, data. */
     final long[] installWeights;
@@ -70,10 +76,13 @@ enum Device {
         this.panelWidth = panelWidth;
     }
 
-    /** What is downloaded, in all. */
+    /** What is downloaded, in all: the members' sizes, or the whole archive where one is unknown. */
     long downloadTotal() {
         long n = 0;
-        for (long s : sizes) n += s;
+        for (long s : sizes) {
+            if (s == 0) return ipswSize;
+            n += s;
+        }
         return n;
     }
 

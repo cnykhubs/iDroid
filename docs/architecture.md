@@ -43,7 +43,7 @@ preparation step, compiled both as `libfwprep.so` for the Android app and as a h
 
 1. **Firmware download / import (`SetupActivity`, `FirmwareDownload.java`).** The app
    downloads the three IPSW members it needs (the device tree, the System volume, and the OS
-   cryptex — ~11 GB) from Apple's CDN via HTTP byte ranges, resumable and verified against
+   cryptex — ~9 GB) from Apple's CDN via HTTP byte ranges, resumable and verified against
    the ZIP's CRCs, into `files/firmware/` (or reads them directly from a local IPSW on the
    phone).
 2. **Unpacking (`fwprep install`).** Reads the APFS images directly out of the AEA archives

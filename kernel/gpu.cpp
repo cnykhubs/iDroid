@@ -41,7 +41,7 @@ constexpr int32_t kIOReturnAborted = static_cast<int32_t>(0xE00002EB);
 
 // ---- the two interfaces, as their clients speak them ---------------------------------------------
 //
-// Apple's IOGPU device client (IOGPUDeviceCreateWithOptions in IOGPU.framework, iOS 27.2.1):
+// Apple's IOGPU device client (IOGPUDeviceCreateWithOptions in IOGPU.framework):
 // opened with type 1 | options << 16; selector 2 is the device's info (0x218 bytes out),
 // selector 0 its configuration (0x40 bytes out), each with no input and at its exact size,
 // or there is no device; selector 4 (0x20 bytes out) may fail.

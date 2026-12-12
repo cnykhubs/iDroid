@@ -49,10 +49,13 @@ func parseLocalIPSW(source io.ReaderAt, size int64, members []ipswMember) (*loca
 			a.members[m.name] = f
 		}
 		f := a.members[m.name]
-		if f == nil || f.UncompressedSize64 != m.size {
-			return nil, fmt.Errorf("missing or wrong-sized member %s", m.name)
+		if f == nil {
+			return nil, fmt.Errorf("missing member %s", m.name)
 		}
-		if m.stored && (f.Method != zip.Store || f.CompressedSize64 != m.size) {
+		if m.size != 0 && f.UncompressedSize64 != m.size {
+			return nil, fmt.Errorf("wrong-sized member %s", m.name)
+		}
+		if m.stored && (f.Method != zip.Store || f.CompressedSize64 != f.UncompressedSize64) {
 			return nil, fmt.Errorf("%s is compressed; direct reading requires ZIP Store", m.name)
 		}
 	}

@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -50,9 +51,15 @@ type codePatch struct {
 
 func branch(from, to uint64) uint32 { return 0x14000000 | uint32(((to-from)>>2)&0x3FFFFFF) }
 
+// errPatchesDontFit marks a cache these patches were not made for: it is left as it is, and
+// the caller reports it (a cache that another firmware's patches fit by chance would be
+// corrupted by them).
+var errPatchesDontFit = errors.New("the code patches do not fit this cache")
+
 // Code patches, by unslid address (a patch already made is left; expect, where given, is
 // what must be there otherwise). New ones go here; `fwprep cache -patch-only` adds them to
-// a prepared cache.
+// a prepared cache. The addresses belong to one firmware's shared cache; a cache of another
+// build has no patch made for it, and is left unpatched rather than patched wrongly.
 var codePatches = []codePatch{
 	// QuartzCore: no Metal device exists, so the window server composites in software.
 	// CA::WindowServer::AccelServer::renderer() becomes a jump to Server::sw_renderer()
@@ -555,7 +562,7 @@ func applyCodePatches(b []byte) (int, error) {
 			}
 			off := m.foff + p.addr - m.addr
 			if uint64(len(b))-off < uint64(max(len(p.words), len(p.expect)))*4 {
-				return 0, fmt.Errorf("patch at %#x is out of range", p.addr)
+				return 0, fmt.Errorf("%w: patch at %#x is out of range", errPatchesDontFit, p.addr)
 			}
 			same := true
 			for i, w := range p.words {
@@ -564,7 +571,7 @@ func applyCodePatches(b []byte) (int, error) {
 			if !same {
 				for i, w := range p.expect {
 					if have := le.Uint32(b[off+uint64(i)*4:]); have != w {
-						return 0, fmt.Errorf("patch at %#x: found %#x, not %#x", p.addr, have, w)
+						return 0, fmt.Errorf("%w: patch at %#x: found %#x, not %#x", errPatchesDontFit, p.addr, have, w)
 					}
 				}
 				todo = append(todo, located{p, off})
@@ -657,6 +664,11 @@ func prepareCache(dir string, o Options, progress func(done, total int)) error {
 			defer wg.Done()
 			for p := range next {
 				err := prepareCacheFile(p, o)
+				if errors.Is(err, errPatchesDontFit) {
+					// The patches of another firmware's cache: left as it is, not failed.
+					fmt.Printf("warning: %s: %v; the cache is left unpatched\n", filepath.Base(p), err)
+					err = nil
+				}
 				mu.Lock()
 				if err != nil && failure == nil {
 					failure = fmt.Errorf("%s: %w", filepath.Base(p), err)
@@ -742,13 +754,18 @@ func patchCache(dir string) error {
 		if !cacheFileName.MatchString(filepath.Base(p)) {
 			continue
 		}
-		if err := mapFile(p, func(b []byte) error {
+		err := mapFile(p, func(b []byte) error {
 			if !strings.HasPrefix(string(b[:7]), "dyld_v1") {
 				return nil
 			}
 			_, err := applyCodePatches(b)
 			return err
-		}); err != nil {
+		})
+		if errors.Is(err, errPatchesDontFit) {
+			fmt.Printf("warning: %s: %v; the cache is left unpatched\n", filepath.Base(p), err)
+			continue
+		}
+		if err != nil {
 			return fmt.Errorf("%s: %w", filepath.Base(p), err)
 		}
 	}

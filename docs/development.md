@@ -157,10 +157,19 @@ host scripts. To add a new patch to the shared cache:
 2. Apply it incrementally to an already-prepared cache without re-unpacking the firmware:
    ```sh
    scripts/build-fwprep.sh host
-   build/host/fwprep cache -patch-only work/cache/24B156
+   build/host/fwprep cache -patch-only work/cache/22G100
    ```
    On a device, point `-patch-only` at
    `root/private/preboot/Cryptexes/OS/System/Library/Caches/com.apple.dyld`.
+
+A patch's address is an unslid offset into one firmware's shared cache, so a cache of another
+build has none of them made. `prepareCache` checks every patch's expected words before it
+makes any, and when one does not fit it leaves the cache unpatched and prints a warning
+rather than failing the preparation: a patch made on the wrong words would corrupt the
+cache. The list above is the iOS 27.2.1 one; for a firmware whose offsets differ, derive them
+from its own `dyld_shared_cache_arm64e` (symbolize with `scripts/sym.sh`, disassemble the
+function, branch to the software renderer) and add the same words to
+`restore_metal_compositor` in `kernel/loader.cpp` for the GPU host.
 
 ## Profiling helpers
 

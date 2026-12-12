@@ -88,7 +88,7 @@ The in-app setup guide checks your device automatically. See
 | **Memory** | 8 GB RAM |
 | **Free storage** | 50 GB free (less when using a local IPSW file) |
 | **GPU** | Optional — Vulkan hardware rendering on supported GPUs (Qualcomm Adreno); falls back to CPU rendering otherwise |
-| **Firmware** | iOS 27.2.1 for iPhone 14, downloaded from Apple's servers during setup (Apple's software, under Apple's license; complying with that license is up to you) |
+| **Firmware** | iOS 18.6.2 for iPhone 14, downloaded from Apple's servers during setup (Apple's software, under Apple's license; complying with that license is up to you) |
 
 ## Getting started
 
@@ -98,7 +98,7 @@ The in-app setup guide checks your device automatically. See
    - **Check device:** checks processor, kernel, memory, storage, and GPU.
    - **Allow processes:** lifts Android's child-process ("phantom process") limit
      (Developer options on Android 13+, ADB on Android 12) and allows background running.
-   - **Get firmware:** downloads the required firmware (~11 GB, resumable) from Apple's
+   - **Get firmware:** downloads the required firmware (~9 GB, resumable) from Apple's
      servers, or lets you pick a local IPSW file already on your phone.
    - **Prepare:** unpacks and prepares the firmware on the phone (about two minutes).
 3. **Boot iOS.** The first boot takes a few minutes at the Apple logo, like setting up a
@@ -121,7 +121,7 @@ docker run --rm -it \
 ```
 
 The image contains no Apple firmware: on first start, it downloads the required iOS
-firmware (~11 GB) from Apple's servers into the `idroid-data` volume and prepares the
+firmware (~9 GB) from Apple's servers into the `idroid-data` volume and prepares the
 rootfs; subsequent runs reuse that volume. Once booted, open http://127.0.0.1:8080 for the
 interactive web viewer. See [Dockerfile](Dockerfile) and
 [docker-compose.yml](docker-compose.yml) to build locally or mount optional guest

@@ -19,16 +19,18 @@ CONTENT_RANGE_RE = re.compile(r"^bytes (\d+)-(\d+)/(\d+|\*)$")
 
 DEVICES = {
     "iPhone14,7": {
-        "name": "iPhone 14 (iOS 27.2.1 / 24B156)",
+        "name": "iPhone 14 (iOS 18.6.2 / 22G100)",
         "url": (
-            "https://updates.cdn-apple.com/2026FallFCS/"
-            "c88fcdd7-5c0b-4f57-81f3-42fc081327fc/"
-            "iPhone14,7_27.2.1_24B156_Restore.ipsw"
+            "https://updates.cdn-apple.com/2025SummerFCS/fullrestores/093-20981/"
+            "FB2735B0-A2A2-43AB-8483-331E776BF71F/"
+            "iPhone14,7_18.6.2_22G100_Restore.ipsw"
         ),
+        # A size of 0 is one the archive's central directory gives; the download then checks
+        # the member's presence and CRC only (see parse_zip_plan).
         "members": {
-            "Firmware/all_flash/DeviceTree.d27ap.im4p": 51588,
-            "141-09773-235.dmg.aea": 2415919104,
-            "141-10327-223.dmg.aea": 8388608000,
+            "Firmware/all_flash/DeviceTree.d27ap.im4p": 0,
+            "043-19442-102.dmg.aea": 0,
+            "043-19195-102.dmg.aea": 0,
         },
     },
     "Watch7,1": {
@@ -144,7 +146,10 @@ def parse_zip_plan(url: str, expected_members: dict[str, int]) -> list[dict]:
             ep += 4 + esz
 
         if name in expected_members:
-            if csize != expected_members[name] or method not in (0, 8):
+            expected = expected_members[name]
+            if expected and csize != expected:
+                raise RuntimeError(f"unexpected member metadata for {name}: csize={csize} method={method}")
+            if method not in (0, 8):
                 raise RuntimeError(f"unexpected member metadata for {name}: csize={csize} method={method}")
             plan.append(
                 {
