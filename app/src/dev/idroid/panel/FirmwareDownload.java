@@ -160,7 +160,14 @@ final class FirmwareDownload {
         long n = 0;
         for (String m : Device.current(c).members) {
             long size = sizeOf(c, m);
-            n += file(c, m).exists() ? size : bytes(chunksGot(c, m, size));
+            File whole = file(c, m), part = part(c, m);
+            if (size != 0) {
+                n += whole.exists() ? size : bytes(chunksGot(c, m, size));
+            } else if (whole.exists() || part.exists()) {
+                // The archive's own sizes are known only once plan() has read its central
+                // directory; what is on the storage then is measured as it is.
+                n += (whole.exists() ? whole : part).length();
+            }
         }
         return n;
     }
