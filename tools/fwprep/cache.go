@@ -56,10 +56,11 @@ func branch(from, to uint64) uint32 { return 0x14000000 | uint32(((to-from)>>2)&
 // corrupted by them).
 var errPatchesDontFit = errors.New("the code patches do not fit this cache")
 
-// Code patches, by unslid address (a patch already made is left; expect, where given, is
-// what must be there otherwise). New ones go here; `fwprep cache -patch-only` adds them to
-// a prepared cache. The addresses belong to one firmware's shared cache; a cache of another
-// build has no patch made for it, and is left unpatched rather than patched wrongly.
+// Code patches, by unslid address (a patch already made is left; expect is what must be there
+// otherwise). New ones go here; `fwprep cache -patch-only` adds them to a prepared cache. The
+// addresses belong to one firmware's shared cache; a cache of another build has no patch made
+// for it, and is left unpatched rather than patched wrongly. The phone's patches all give
+// expect, so an address holding anything else is refused, not overwritten.
 var codePatches = []codePatch{
 	// QuartzCore: no Metal device exists, so the window server composites in software.
 	// CA::WindowServer::AccelServer::renderer() becomes a jump to Server::sw_renderer()
@@ -68,7 +69,8 @@ var codePatches = []codePatch{
 	// kernel/loader.cpp.)
 	{0x184301BB4, []uint32{0xD503237F}, []uint32{branch(0x184301BB4, 0x1846713D8)}},
 	// CAMetalContextCreate() waits 30 s for an IOAcceleratorES service: return NULL at once.
-	{0x1846BA540, nil, []uint32{0xD2800000, 0xD65F03C0}},
+	// Its original words are the ones ikernel puts back (kernel/loader.cpp).
+	{0x1846BA540, []uint32{0xD503237F, 0xA9BE4FF4}, []uint32{0xD2800000, 0xD65F03C0}},
 }
 
 var le = binary.LittleEndian
