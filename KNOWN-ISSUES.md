@@ -53,6 +53,19 @@ Still open in v0.5 and on `main`:
   edge of the screen, or the Back button. A swipe an iOS app takes from the right edge itself
   (Safari's forward) does not reach it for that.
 
+## On iOS 18.6.2, the firmware the app installs
+
+- **The window server composites on the CPU.** The QuartzCore patches that switch it to the
+  software renderer are still the iOS 27.2.1 ones; on 18.6.2 their addresses do not match, so
+  `fwprep` leaves the cache unpatched and logs a warning. Those patches are what make the
+  software renderer the choice, so an unpatched cache keeps the Metal renderer — which on this
+  host exists only while the GPU host runs. See `docs/development.md`; a boot with the GPU host
+  is unaffected.
+- **The audio clock-rate correction is not applied.** `set_counter_rate` in `kernel/loader.cpp`
+  recognises the 27.2.1 libraries' literals; on 18.6.2 it finds none of them, leaves the
+  guest's clock alone and logs that. On a host whose counter is not 24 MHz, timing in the audio
+  and haptic paths can therefore be off until its literals are derived.
+
 ## How long it takes
 
 On the test phone (Adreno 840), preparing the firmware takes about two minutes after the download,
