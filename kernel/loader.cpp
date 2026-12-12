@@ -194,9 +194,9 @@ void make_dynamic_region(const char* guest_dir) {
 // Where there is a GPU, the window server composites with Metal as it does on a phone:
 // the two functions of QuartzCore that fwprep turned to the CPU renderer in the cache's
 // file (codePatches in tools/fwprep/cache.go) get their first instructions back, in this
-// process's copy of the pages. The words are the ones of the cache these patches were made
-// for (the 27.2.1 one); a word that is neither the patch's nor the original's is another
-// cache, left alone.
+// process's copy of the pages. This is the fallback for a cache prepared before fwprep kept
+// the words it replaced (restore_replaced_words): the words below are the 27.2.1 ones, and a
+// word that is neither the patch's nor the original's is another cache, left alone.
 void restore_metal_compositor() {
   struct Word { uint64_t addr; uint32_t patched, original; };
   static const Word kWords[] = {
@@ -216,8 +216,7 @@ void restore_metal_compositor() {
       fatal("cache code at %#llx: %s", (unsigned long long)w.addr, strerror(errno));
 }
 
-// The same for a cache whose patches fwprep keeps a list of its own for (a watch's: the
-// window server's two, and the face gallery left empty): fwprep wrote what its patches
+// The same for a cache whose patches fwprep keeps a list of: fwprep wrote what its patches
 // replaced into a file beside the cache when it prepared this firmware (restoreFile in
 // tools/fwprep/cache.go: "uuid HEX", then "ADDRESS WORD" a line), and those words go back, in
 // this process's copy of the pages. Nothing of the firmware is in ikernel for it. The file
@@ -225,19 +224,21 @@ void restore_metal_compositor() {
 // before fwprep kept it) stays as it is, drawn on the CPU. Where the window server is kept
 // from the GPU (--gpu-not backboardd: a GPU that draws for the apps alone), the words are
 // those of fwprep's second file, which has all but the window server's (appsRestoreFile).
-void restore_replaced_words(const char* host_dir) {
+// Returns how many words were put back: 0 where there is none for this cache, and then the
+// caller decides what a cache nothing is known about should do.
+int restore_replaced_words(const char* host_dir) {
   char p[path::kMax];
   snprintf(p, sizeof p, "%s/%s", host_dir,
            gpu::kept_from("backboardd") ? "idroid-restore-apps" : "idroid-restore");
   int fd = open(p, O_RDONLY | O_CLOEXEC);
   if (fd < 0) {
     logf("ikernel: no %s: the window server stays on the CPU", p);
-    return;
+    return 0;
   }
   char text[4096];
   ssize_t n = read(fd, text, sizeof text - 1);
   close(fd);
-  if (n <= 0) return;
+  if (n <= 0) return 0;
   text[n] = 0;
   static const char kHex[] = "0123456789abcdef";
   char uuid[40] = "uuid ";
@@ -249,7 +250,7 @@ void restore_replaced_words(const char* host_dir) {
   uuid[38] = 0;
   if (strncmp(text, uuid, 38) != 0) {
     logf("ikernel: %s is another cache's: the window server stays on the CPU", p);
-    return;
+    return 0;
   }
   struct Word { uint64_t addr; uint32_t word; };
   Word words[64];
@@ -264,7 +265,7 @@ void restore_replaced_words(const char* host_dir) {
     if (!vm::range_in_guest(addr, 4) || (addr & 3)) {
       logf("ikernel: %s names %#llx, which is not the cache's code: nothing restored", p,
            (unsigned long long)addr);
-      return;
+      return 0;
     }
     words[count++] = {addr, static_cast<uint32_t>(w)};
     line = *end ? end + 1 : end;
@@ -274,6 +275,7 @@ void restore_replaced_words(const char* host_dir) {
         !vm::write_code(words[i].addr, &words[i].word, 4))
       fatal("cache code at %#llx: %s", (unsigned long long)words[i].addr, strerror(errno));
   logf("ikernel: %d words of the cache restored for the GPU (%s)", count, p);
+  return count;
 }
 
 // Every iPhone's counter runs at 24 MHz, and the firmware's audio libraries were built
@@ -601,7 +603,12 @@ void map_shared_cache(const char* guest_dir) {
   }
   closedir(d);
   if (gpu::present()) {
-    if (identity::phone()) restore_metal_compositor(); else restore_replaced_words(host);
+    if (identity::phone()) {
+      // fwprep keeps the words its patches replaced beside the cache, so any firmware's
+      // cache can be put back; only a cache it has no list for falls back to the known
+      // build's words, which a cache of another build does not have either.
+      if (restore_replaced_words(host) == 0) restore_metal_compositor();
+    } else restore_replaced_words(host);
   }
   if (identity::phone()) set_counter_rate();
   patch_shared_cache_fast_svc();

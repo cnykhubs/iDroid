@@ -46,7 +46,8 @@ emulation:
   patches in `codePatches` in `tools/fwprep/cache.go` (apply incrementally with
   `fwprep cache -patch-only DIR`). A patch's address belongs to one firmware's shared cache:
   a cache whose words do not match is left unpatched, with a warning, never patched on the
-  wrong ones.
+  wrong ones. The words a patch replaced are written beside the cache (`idroid-restore`), so
+  the GPU host restores them for any firmware rather than from one build's table.
 - **GPU patches live in `gpu/patches/`,** a series per upstream source
   (`gpu/patches/NAME/NNNN-*.patch`, one change a patch). Work in `work/src/reims-vgpu` and
   `work/src/metal2vulkan` on the branch `idroid`, where each patch is a commit: a new change is

@@ -383,9 +383,10 @@ func installName(b []byte, cmds [][3]uint64) string {
 	return ""
 }
 
-// The same two patches for the QuartzCore of watchOS 27.2 (24S118, Watch7,1). The words this
-// list replaces are kept beside the cache (restoreFile), and ikernel puts them back at load
-// where the GPU's host runs (kernel/loader.cpp).
+// The same two patches for the QuartzCore of watchOS 27.2 (24S118, Watch7,1), plus the
+// NanoTimeKit one the watch's face gallery needs. The words any of them replaces are kept
+// beside the cache (restoreFile), and ikernel puts them back at load where the GPU's host
+// runs (kernel/loader.cpp).
 var watchCodePatches = []codePatch{
 	// The window server's two (windowServerPatches below counts them).
 	{0x183ACA964, []uint32{0xD503237F}, []uint32{branch(0x183ACA964, 0x183DB7730)}},
@@ -406,7 +407,9 @@ var patchesByCache = map[string][]codePatch{
 	"5d2c3c24243038ad87c8de1e45cab89c": watchCodePatches,
 }
 
-// selectCodePatches chooses the patches for the cache in dir, for the calls that follow.
+// selectCodePatches chooses the patches for the cache in dir, for the calls that follow, and
+// names the cache: what its patches replace is kept in dir's restoreFile whatever firmware it
+// is, so that ikernel can put those words back for a GPU (kernel/loader.cpp).
 func selectCodePatches(dir string) {
 	activePatches = codePatches
 	replaced.Lock()
@@ -421,21 +424,22 @@ func selectCodePatches(dir string) {
 	if _, err := f.ReadAt(uuid, 0x58); err != nil {
 		return
 	}
-	if p, ok := patchesByCache[fmt.Sprintf("%x", uuid)]; ok {
+	id := fmt.Sprintf("%x", uuid)
+	replaced.Lock()
+	replaced.uuid = id
+	replaced.words = map[uint64]uint32{}
+	replaced.Unlock()
+	if p, ok := patchesByCache[id]; ok {
 		activePatches = p
-		replaced.Lock()
-		replaced.uuid = fmt.Sprintf("%x", uuid)
-		replaced.words = map[uint64]uint32{}
-		replaced.Unlock()
 	}
 }
 
-// What the patches of a cache with a list of its own replaced, by address: the words that
-// were in this copy of the firmware, kept on the device beside the cache so that ikernel can
-// put them back for a system with a GPU. They are never in this repository: the file is made
-// from the user's firmware when it is prepared. A cache patched by an fwprep that kept no
-// such file has none (a patch already made tells nothing of what was there), and is not
-// restored: its system draws on the CPU as before, until its firmware is installed again.
+// What the patches of a cache replaced, by address: the words that were in this copy of the
+// firmware, kept on the device beside the cache so that ikernel can put them back for a system
+// with a GPU. They are never in this repository: the file is made from the user's firmware when
+// it is prepared. A cache patched by an fwprep that kept no such file has none (a patch
+// already made tells nothing of what was there), and is not restored: its system draws on the
+// CPU as before, until its firmware is installed again.
 //
 //	uuid 5d2c3c24243038ad87c8de1e45cab89c     the cache's, from its header
 //	183aca964 xxxxxxxx                        address and word, hexadecimal, one a line
