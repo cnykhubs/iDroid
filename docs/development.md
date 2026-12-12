@@ -177,6 +177,13 @@ from its own `dyld_shared_cache_arm64e` (symbolize with `scripts/sym.sh`, disass
 function, branch to the software renderer). No loader change is needed: the words the patch
 replaced go into this cache's `idroid-restore`, and ikernel puts them back itself.
 
+Leaving a cache unpatched has a consequence worth naming: those patches are what switch the
+window server to the software renderer (`codePatches`' own comment says why — without a Metal
+device it must composite on the CPU). An unpatched cache therefore keeps the Metal renderer,
+and on this host a Metal device exists only while the GPU host runs. A boot without a GPU host
+is the case to watch on iOS 18.6.2 until the offsets above are derived; a boot with the GPU host
+is unaffected, since `restore_metal_compositor` puts the original instructions back for it.
+
 Not every address table is fwprep's. `set_counter_rate` in `kernel/loader.cpp` (the audio
 libraries' 1/24 MHz literals) and, as a fallback only, `restore_metal_compositor`'s words are
 also unslid offsets into one build's cache; both check what they find before writing, so a
